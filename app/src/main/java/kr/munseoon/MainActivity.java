@@ -33,7 +33,7 @@ public final class MainActivity extends Activity {
     private TextView status,position;
     private PageView preview;
     private File dir,source,pdf,pending;
-    private Uri original;
+    private Uri original,joined;
     private String base,ext;
     private int page,total;
     private boolean busy;
@@ -68,6 +68,7 @@ public final class MainActivity extends Activity {
         home();
         if(state!=null && state.containsKey("pending")){
             original=state.getParcelable("original");
+            joined=state.getParcelable("joined");
             dir=new File(getCacheDir(),state.getString("folder"));
             pending=new File(dir,state.getString("pending"));
             return;
@@ -94,6 +95,7 @@ public final class MainActivity extends Activity {
             out.putString("folder",dir.getName());
             out.putString("pending",pending.getName());
             out.putParcelable("original",original);
+            out.putParcelable("joined",joined);
         }
     }
     private void discardOutputs(){
@@ -144,7 +146,7 @@ public final class MainActivity extends Activity {
     void toast(String s){ Toast.makeText(this,s,Toast.LENGTH_LONG).show(); }
     void home(){
         if(preview!=null)preview.display(null);
-        preview=null; source=pdf=pending=null; original=null;
+        preview=null; source=pdf=pending=null; original=joined=null;
         File previous=dir;
         worker.execute(()->clean(previous));
         body.removeAllViews();
@@ -266,23 +268,29 @@ public final class MainActivity extends Activity {
         launch(new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType(mime)
             .putExtra(Intent.EXTRA_TITLE,base+"_"+suffix+"."+type),SAVE);
     }
-    static boolean canSave(int code,Uri original,Uri destination){
+    static boolean canSave(int code,Uri original,Uri destination,Uri... otherInputs){
         return code==RESULT_OK && destination!=null && original!=null &&
-            !destination.equals(original) && "content".equals(destination.getScheme());
+            !destination.equals(original) && !Arrays.asList(otherInputs).contains(destination)
+            && "content".equals(destination.getScheme());
     }
     @Override protected void onActivityResult(int request,int code,Intent intent){
         super.onActivityResult(request,code,intent);
         if(code!=RESULT_OK || intent==null || intent.getData()==null){
-            if(request==SAVE){ pending=null; discardOutputs(); }
+            if(request==SAVE){ pending=null; joined=null; discardOutputs(); }
             return;
         }
         Uri uri=intent.getData();
         if(request==OPEN)load(uri,intent.getType());
-        else if(request==JOIN && pdf!=null)export("병합",out->PdfTools.merge(pdf,read(uri,"pdf"),out));
+        else if(request==JOIN && pdf!=null){
+            joined=uri;
+            export("병합",out->PdfTools.merge(pdf,read(uri,"pdf"),out));
+        }
         else if(request==SAVE){
             File result=pending;
             pending=null;
-            if(result==null || !result.isFile() || !canSave(code,original,uri)){
+            boolean allowed=canSave(code,original,uri,joined);
+            joined=null;
+            if(result==null || !result.isFile() || !allowed){
                 discardOutputs();
                 toast("원본과 다른 위치에 다시 저장해 주세요."); return;
             }
@@ -308,7 +316,7 @@ public final class MainActivity extends Activity {
                     e instanceof OutOfMemoryError?"문서가 커서 메모리가 부족합니다.":
                     e instanceof IllegalArgumentException?"페이지 범위나 입력값을 확인해 주세요.":
                     "작업을 마치지 못했습니다. 파일 형식, 암호 잠금, 저장 공간과 접근 권한을 확인해 주세요.";
-                runOnUiThread(()->finishJob(()->{ discardOutputs(); toast(msg); }));
+                runOnUiThread(()->finishJob(()->{ joined=null; discardOutputs(); toast(msg); }));
             }
         });
     }
@@ -419,6 +427,17 @@ public final class MainActivity extends Activity {
     void input(String title,String hint,String initial,Consumer<String> action){
         EditText input=new EditText(this);
         input.setHint(hint); input.setSingleLine(); input.setText(initial); input.selectAll();
+        prompt(title,input,action);
+    }
+    static EditText officeField(Context ctx,String initial){
+        EditText field=new EditText(ctx);
+        field.setHint("새 내용");
+        field.setMaxLines(6);
+        field.setText(initial);
+        field.selectAll();
+        return field;
+    }
+    void prompt(String title,EditText input,Consumer<String> action){
         LinearLayout box=column(); pad(box,20); box.addView(input);
         new AlertDialog.Builder(this).setTitle(title).setView(box).setNegativeButton("취소",null)
             .setPositiveButton("확인",(d,i)->action.accept(input.getText().toString())).show();
@@ -460,7 +479,7 @@ public final class MainActivity extends Activity {
                     .setView(box).setNegativeButton("취소",null).create();
                 list.setOnItemClickListener((parent,v,n,id)->{
                     Ooxml.Entry item=shown.get(n); dialog.dismiss();
-                    input(item.label,"새 내용",item.value,value->work("편집한 사본을 만드는 중입니다",()->{
+                    prompt(item.label,officeField(this,item.value),value->work("편집한 사본을 만드는 중입니다",()->{
                         File out=temp(ext);
                         Ooxml.change(source,out,item,value);
                         return ()->saveAs(out,"수정",ext);

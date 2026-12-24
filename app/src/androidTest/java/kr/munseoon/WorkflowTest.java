@@ -98,5 +98,16 @@ public class WorkflowTest {
         assertFalse(MainActivity.canSave(android.app.Activity.RESULT_OK,source,source));
         assertFalse(MainActivity.canSave(android.app.Activity.RESULT_CANCELED,source,target));
         assertTrue(MainActivity.canSave(android.app.Activity.RESULT_OK,source,target));
+        android.net.Uri extra=android.net.Uri.parse("content://example/extra");
+        assertFalse(MainActivity.canSave(android.app.Activity.RESULT_OK,source,source,extra));
+        assertFalse(MainActivity.canSave(android.app.Activity.RESULT_OK,source,extra,extra));
+        assertTrue(MainActivity.canSave(android.app.Activity.RESULT_OK,source,target,extra));
+    }
+    @Test public void longText(){
+        String value=new String(new char[5001]).replace('\0','한')+"끝";
+        InstrumentationRegistry.getInstrumentation().runOnMainSync(()->{
+            android.widget.EditText field=MainActivity.officeField(ctx,value);
+            assertEquals(value,field.getText().toString());
+        });
     }
 }
