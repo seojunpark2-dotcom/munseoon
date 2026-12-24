@@ -1,0 +1,15 @@
+.gradle/
+.idea/
+.serena/
+.superpowers/
+build/
+local.properties
+*.jks
+*.keystore
+*.p12
+*.apk
+*.sha256
+docs/work/
+release/
+engine/
+*.log

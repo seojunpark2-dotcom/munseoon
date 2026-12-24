@@ -1,0 +1,39 @@
+plugins { id 'com.android.application' version '8.10.1' }
+android {
+    namespace 'kr.munseoon'
+    compileSdk 35
+    defaultConfig {
+        applicationId 'kr.munseoon'
+        minSdk 26
+        targetSdk 35
+        versionCode 1
+        versionName '1.0.0'
+        testInstrumentationRunner 'androidx.test.runner.AndroidJUnitRunner'
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+    sourceSets.main {
+        jniLibs.srcDir '../engine/lib'
+        assets.srcDir '../engine/assets'
+    }
+    packaging {
+        jniLibs { useLegacyPackaging true }
+        resources { excludes += ['META-INF/versions/9/OSGI-INF/MANIFEST.MF'] }
+    }
+}
+dependencies {
+    implementation 'com.tom-roush:pdfbox-android:2.0.27.0'
+    androidTestImplementation 'androidx.test:runner:1.6.2'
+    androidTestImplementation 'androidx.test.ext:junit:1.2.1'
+}
+
+tasks.named('preBuild') {
+    doFirst {
+        if (!rootProject.file("engine/lib/arm64-v8a/liblo-native-code.so").isFile() ||
+            !rootProject.file("engine/assets/unpack/etc/fonts/fonts.conf").isFile()) {
+            throw new GradleException("Run python prepare_engine.py before building.")
+        }
+    }
+}

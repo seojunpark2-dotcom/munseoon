@@ -1,0 +1,9 @@
+*.pdf binary
+*.xls binary
+*.xlsx binary
+*.ppt binary
+*.pptx binary
+*.jar binary
+gradlew text eol=lf
+gradlew.bat text eol=crlf
+app/src/main/assets/notices/* -text -diff
