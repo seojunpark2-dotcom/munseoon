@@ -1,26 +1,30 @@
-[**문서온 v1.0.0 APK 바로 다운로드**](https://github.com/seojunpark2-dotcom/munseoon/releases/download/v1.0.0/Munseoon-1.0.0.apk)
+[**문서온 v1.1.0 APK 바로 다운로드**](https://github.com/seojunpark2-dotcom/munseoon/releases/download/v1.1.0/Munseoon-1.1.0.apk)
 
 # 문서온
 
 내려받은 PDF, 엑셀, 파워포인트를 휴대폰에서 광고 없이 열고 사본을 저장하는 Android 앱입니다. 로그인과 인터넷 권한이 없습니다. 기기에 저장된 문서로 오프라인에서 사용할 수 있습니다.
 
-<img src="docs/home.png" width="30%" alt="문서온 첫 화면"> <img src="docs/tools.png" width="30%" alt="PDF 문서 도구"> <img src="docs/slides.png" width="30%" alt="한글 슬라이드 미리보기">
+<img src="docs/home.png" width="30%" alt="문서온 첫 화면"> <img src="docs/sheet.png" width="30%" alt="엑셀 시트 스크롤"> <img src="docs/slides.png" width="30%" alt="한글 슬라이드 미리보기">
 
 ## 설치와 사용
 
-Android 8.0 이상, ARM64(arm64-v8a) 기기용입니다. [릴리스](https://github.com/seojunpark2-dotcom/munseoon/releases/tag/v1.0.0)에서 다운로드 파일명에 맞는 [SHA-256 확인 파일](https://github.com/seojunpark2-dotcom/munseoon/releases/download/v1.0.0/Munseoon-1.0.0.apk.sha256)도 받을 수 있습니다.
+Android 8.0 이상, ARM64(arm64-v8a) 기기용입니다. [릴리스](https://github.com/seojunpark2-dotcom/munseoon/releases/tag/v1.1.0)에서 다운로드 파일명에 맞는 [SHA-256 확인 파일](https://github.com/seojunpark2-dotcom/munseoon/releases/download/v1.1.0/Munseoon-1.1.0.apk.sha256)도 받을 수 있습니다.
 
 1. 맨 위 링크로 APK를 받습니다. Android가 요청하면 다운로드에 사용한 앱의 ‘알 수 없는 앱 설치’를 허용하고 APK를 열어 설치합니다.
 2. 문서온에서 **파일 선택하기**를 누르거나 파일 관리자에서 문서를 눌러 **연결 프로그램 → 문서온**을 선택합니다. 앱에 따라 **공유**에서도 열 수 있습니다.
-3. 두 손가락이나 두 번 누르기로 확대하고, 좌우로 넘기거나 아래쪽 페이지 번호를 눌러 이동합니다.
-4. **도구**에서 작업을 선택하고 저장할 이름과 위치를 고릅니다. 수정은 한 번에 한 항목씩 처리합니다. 이어서 편집하려면 저장한 사본을 다시 열어 주세요.
+3. PDF와 파워포인트는 위아래로 스크롤합니다. 두 손가락이나 두 번 누르기로 확대하고, 하단의 페이지 번호를 누르면 원하는 쪽으로 이동합니다. 여러 쪽이 보이면 한 쪽을 눌러 작업 대상을 정할 수 있습니다.
+4. 엑셀은 시트 화면에서 가로와 세로로 이동합니다. 아래 탭을 눌러 시트를 바꿉니다. **도구 → 인쇄 미리보기 및 PDF 도구**에서 인쇄용 페이지를 확인하고 **시트로 돌아가기**를 누르면 다시 표를 볼 수 있습니다.
+5. **도구**에서 작업을 선택하고 저장할 이름과 위치를 고릅니다. 수정은 한 번에 한 항목씩 처리합니다. 이어서 편집하려면 저장한 사본을 다시 열어 주세요.
+
+홈의 **최근 문서**에는 성공적으로 연 문서의 이름, 형식과 위치를 기기 안에 최대 10개까지 기록합니다. 최근 3개가 먼저 보이고 **모두 보기**를 누르면 나머지도 볼 수 있습니다. ×는 목록에서만 지웁니다. 파일을 옮겼거나 공유 앱이 임시 권한만 제공한 경우 파일을 다시 선택하세요.
 
 | 형식 | 지원하는 작업 |
 | --- | --- |
 | PDF | 메모 위치 지정, 한 페이지 90° 회전, 뒤에 PDF 추가, 원하는 페이지 추출·재배열, 두 단계 이미지 압축, 현재 페이지 PNG 저장 |
-| XLSX | 인쇄 미리보기, 기존 일반 셀 값 수정, PDF·PNG 저장 |
+| XLSX | 시트 보기, 기존 일반 셀 값 수정, 인쇄 미리보기, PDF·PNG 저장 |
+| XLS | 시트 보기, 인쇄 미리보기, PDF·PNG 저장 |
 | PPTX | 인쇄 미리보기, 기존 텍스트 조각 수정, PDF·PNG 저장 |
-| XLS, PPT | 인쇄 미리보기, PDF·PNG 저장 |
+| PPT | 슬라이드 연속 보기, PDF·PNG 저장 |
 
 오피스 문서에서 PDF 도구를 사용하면 결과는 PDF로 저장됩니다. 예를 들어 병합할 앞 문서를 연 뒤 **도구 → PDF 병합**으로 다음 PDF를 선택합니다. **페이지 분리**에서 `3, 1-2`를 입력하면 원본 3, 1, 2쪽이 순서대로 한 파일에 저장됩니다.
 

@@ -32,6 +32,10 @@ public final class MainActivity extends Activity {
     private View overlay;
     private TextView status,position;
     private PageView preview;
+    private SheetView sheetView;
+    private OfficeEngine.Book book;
+    private int sheet;
+    private RecentDocuments recent;
     private File dir,source,pdf,pending;
     private Uri original,joined;
     private String base,ext;
@@ -41,6 +45,7 @@ public final class MainActivity extends Activity {
     @Override protected void onCreate(Bundle state){
         super.onCreate(state);
         PDFBoxResourceLoader.init(this);
+        recent=new RecentDocuments(this,getSharedPreferences("recent",MODE_PRIVATE));
         dir=new File(getCacheDir(),"doc-"+UUID.randomUUID());
         worker.execute(()->{
             File[] old=getCacheDir().listFiles(f->f.getName().startsWith("doc-") && f.lastModified()<System.currentTimeMillis()-86400000);
@@ -111,12 +116,14 @@ public final class MainActivity extends Activity {
         dir.delete();
     }
     @Override protected void onDestroy(){
+        closeDocument();
         if(pending==null || isFinishing())worker.execute(()->clean(dir));
         super.onDestroy();
     }
     @Override public void onBackPressed(){
         if(busy){ toast("작업을 마칠 때까지 기다려 주세요."); return; }
         if(preview!=null && preview.placing){ preview.placing=false; toast("메모를 취소했습니다."); }
+        else if(preview!=null && book!=null)openSheet(sheet);
         else if(source!=null)home();
         else super.onBackPressed();
     }
@@ -144,9 +151,19 @@ public final class MainActivity extends Activity {
         return b;
     }
     void toast(String s){ Toast.makeText(this,s,Toast.LENGTH_LONG).show(); }
+    private void closeViews(){
+        if(preview!=null)preview.close();
+        if(sheetView!=null)sheetView.close();
+        preview=null; sheetView=null;
+    }
+    private void closeDocument(){
+        closeViews();
+        if(book!=null)worker.execute(book::close);
+        book=null;
+    }
     void home(){
-        if(preview!=null)preview.display(null);
-        preview=null; source=pdf=pending=null; original=joined=null;
+        closeDocument();
+        source=pdf=pending=null; original=joined=null;
         File previous=dir;
         worker.execute(()->clean(previous));
         body.removeAllViews();
@@ -167,6 +184,7 @@ public final class MainActivity extends Activity {
         Button open=button("파일 선택하기   ↗",false,()->pick(OPEN));
         round(open,0xff9af1cb,14); open.setTextColor(DARK);
         card.addView(open,-1,dp(54)); col.addView(card);
+        showRecent(col);
         gap(col,26); col.addView(text("바로 시작",18,DARK,true)); gap(col,12);
         shortcut(col,"PDF","PDF 편집","메모  ·  회전  ·  병합  ·  분리  ·  압축",0xffb44537,0xffffebe8,0);
         shortcut(col,"XLS","엑셀","셀 수정  ·  PDF 저장",0xff00745c,PALE,1);
@@ -175,12 +193,55 @@ public final class MainActivity extends Activity {
         TextView tip=text("원본은 그대로 두고 사본으로 저장합니다.\nXLS와 PPT는 열람과 PDF 저장을 지원합니다.",13,GREY,false);
         tip.setLineSpacing(dp(3),1); col.addView(tip);
         gap(col,18);
-        TextView about=text("문서온  1.0.0     ·     오픈소스 안내",13,GREEN,true);
+        TextView about=text("문서온  1.1.0     ·     오픈소스 안내",13,GREEN,true);
         about.setGravity(Gravity.CENTER);
-        about.setOnClickListener(v->new AlertDialog.Builder(this).setTitle("문서온 1.0.0")
+        about.setOnClickListener(v->new AlertDialog.Builder(this).setTitle("문서온 1.1.0")
             .setMessage("LibreOfficeKit 26.2.7.3 (MPL 2.0)\nPDFBox Android 2.0.27.0 (Apache 2.0)\n\n소스와 라이선스 안내\ngithub.com/seojunpark2-dotcom/munseoon\n\n문서온은 독립적으로 만든 앱입니다.")
             .setPositiveButton("확인",null).show());
         col.addView(about,-1,dp(48));
+    }
+    private void showRecent(LinearLayout col){
+        List<RecentDocuments.Item> items=recent.list();
+        LinearLayout heading=row();
+        flex(heading,text("최근 문서",18,DARK,true));
+        gap(col,20); col.addView(heading); gap(col,8);
+        if(items.isEmpty()){
+            col.addView(text("열어 본 문서가 여기에 표시됩니다.",14,GREY,false));
+            return;
+        }
+        LinearLayout files=column();
+        col.addView(files);
+        for(RecentDocuments.Item item:items){
+            LinearLayout entry=row(); round(entry,WHITE,14);
+            entry.setPadding(dp(12),dp(5),0,dp(5));
+            TextView badge=text(item.ext.toUpperCase(Locale.ROOT),12,GREEN,true);
+            badge.setGravity(Gravity.CENTER); round(badge,PALE,10);
+            entry.addView(badge,dp(48),dp(36));
+            TextView label=text(item.name,15,DARK,true);
+            label.setPadding(dp(10),0,0,0);
+            label.setSingleLine(); label.setEllipsize(TextUtils.TruncateAt.MIDDLE);
+            flex(entry,label);
+            Button remove=button("×",false,()->{
+                recent.remove(item.uri);
+                home();
+            });
+            remove.setContentDescription(item.name+" 최근 목록에서 지우기");
+            round(remove,WHITE,12);
+            entry.addView(remove,dp(48),dp(48));
+            entry.setOnClickListener(v->load(item.uri,TYPES[Arrays.asList(EXT).indexOf(item.ext)],true));
+            files.addView(entry);
+            if(files.getChildCount()>3)entry.setVisibility(View.GONE);
+        }
+        if(items.size()>3){
+            TextView toggle=text("모두 보기 ("+items.size()+")",14,GREEN,true);
+            toggle.setGravity(Gravity.CENTER);
+            toggle.setOnClickListener(v->{
+                boolean expand=files.getChildAt(3).getVisibility()==View.GONE;
+                for(int i=3;i<files.getChildCount();i++)files.getChildAt(i).setVisibility(expand?View.VISIBLE:View.GONE);
+                toggle.setText(expand?"접기":"모두 보기 ("+items.size()+")");
+            });
+            heading.addView(toggle,dp(110),dp(48));
+        }
     }
     void shortcut(LinearLayout col,String badge,String name,String small,int fg,int bg,int kind){
         LinearLayout line=row(); round(line,WHITE,18); pad(line,14);
@@ -238,6 +299,9 @@ public final class MainActivity extends Activity {
         return file;
     }
     void load(Uri uri,String hint){
+        load(uri,hint,false);
+    }
+    void load(Uri uri,String hint,boolean fromHistory){
         if(!"content".equals(uri.getScheme())){ toast("파일 선택기로 문서를 열어 주세요."); return; }
         work("문서를 여는 중입니다",()->{
             String name=filename(uri);
@@ -247,20 +311,61 @@ public final class MainActivity extends Activity {
             if(index<0)index=Arrays.asList(TYPES).indexOf(getContentResolver().getType(uri));
             if(index<0)throw new IOException();
             String kind=EXT[index];
-            File input=read(uri,kind), view=input;
+            File input;
+            try{ input=read(uri,kind); }
+            catch(SecurityException | FileNotFoundException e){
+                if(!fromHistory)throw e;
+                return ()->{
+                    discardOutputs();
+                    new AlertDialog.Builder(this).setTitle("파일을 다시 선택해 주세요")
+                        .setMessage("파일이 이동했거나 읽기 권한이 만료됐습니다.")
+                        .setPositiveButton("파일 선택",(d,i)->pick(OPEN))
+                        .setNegativeButton("닫기",null).show();
+                };
+            }
+            if(index==1 || index==2){
+                OfficeEngine.Book opened=OfficeEngine.openBook(this,input);
+                try{
+                    Point size=opened.select(0);
+                    Bitmap first=opened.tile(0,0);
+                    return new OpenResult(opened,()->{
+                        book=opened;
+                        remember(uri,input,name,kind);
+                        showSheet(0,size,first);
+                    });
+                }catch(RuntimeException | Error e){
+                    opened.close();
+                    throw e;
+                }
+            }
+            File view=input;
             if(index!=0){
                 view=temp("pdf");
                 OfficeEngine.convert(this,input,view);
             }
-            int pages=PdfTools.count(view);
-            Bitmap b=PdfTools.render(view,0,2600);
-            File result=view;
+            PageView.Layout layout=new PageView.Layout(view);
+            Bitmap b=PdfTools.render(view,0,1800);
             return ()->{
-                original=uri; source=input; pdf=result; page=0; total=pages; ext=kind;
-                base=(dot>0?name.substring(0,dot):name).replace('/','_').replace('\\','_');
-                viewer(b);
+                remember(uri,input,name,kind);
+                viewer(layout,b);
             };
         });
+    }
+    private void remember(Uri uri,File input,String name,String kind){
+        original=uri; source=input; ext=kind;
+        int dot=name.lastIndexOf('.');
+        base=(dot>0?name.substring(0,dot):name).replace('/','_').replace('\\','_');
+        try{ getContentResolver().takePersistableUriPermission(uri,Intent.FLAG_GRANT_READ_URI_PERMISSION); }
+        catch(SecurityException e){
+            android.util.Log.i("Munseoon","Temporary read grant: "+e.getClass().getSimpleName());
+        }
+        recent.add(uri,name,kind);
+    }
+    private static final class OpenResult implements Runnable {
+        final OfficeEngine.Book opened;
+        final Runnable display;
+        OpenResult(OfficeEngine.Book opened,Runnable display){ this.opened=opened; this.display=display; }
+        public void run(){ display.run(); }
     }
     void saveAs(File file,String suffix,String type){
         pending=file;
@@ -321,11 +426,15 @@ public final class MainActivity extends Activity {
         });
     }
     void finishJob(Runnable result){
-        if(isDestroyed() || isFinishing())return;
+        if(isDestroyed() || isFinishing()){
+            if(result instanceof OpenResult open)worker.execute(open.opened::close);
+            return;
+        }
         busy=false; overlay.setVisibility(View.GONE); result.run();
     }
 
-    void viewer(Bitmap first){
+    private void toolbar(){
+        closeViews();
         body.removeAllViews();
         LinearLayout bar=row(); pad(bar,8);
         bar.addView(button("  ‹  홈  ",false,this::home));
@@ -334,47 +443,85 @@ public final class MainActivity extends Activity {
         flex(bar,title);
         bar.addView(button("도구  ☰",true,this::tools));
         body.addView(bar);
-        preview=new PageView(this,new PageView.Listener(){
-            public void turn(int delta){ showPage(page+delta); }
-            public void place(float x,float y){
+    }
+    void viewer(PageView.Layout layout,Bitmap first){
+        toolbar();
+        pdf=layout.file; total=layout.count(); page=0;
+        preview=new PageView(this,worker,layout,first,new PageView.Listener(){
+            public void current(int index){
+                page=index;
+                position.setText((page+1)+"  /  "+total);
+            }
+            public void place(int index,float x,float y){
                 input("메모 추가","한 줄로 60자까지 입력하세요","",s->{
                     if(s.trim().isEmpty() || s.length()>60){ toast("메모는 1~60자로 입력해 주세요."); return; }
-                    export("메모",out->PdfTools.note(pdf,out,page,s,x,y));
+                    export("메모",out->PdfTools.note(pdf,out,index,s,x,y));
                 });
             }
         });
         body.addView(preview,new LinearLayout.LayoutParams(-1,0,1));
         LinearLayout nav=row(); pad(nav,10);
-        nav.addView(button("  ‹ 이전  ",false,()->showPage(page-1)));
-        position=text("",16,DARK,true);
+        if(book!=null)nav.addView(button("시트로 돌아가기",false,()->openSheet(sheet)));
+        position=text("1  /  "+total,16,DARK,true);
         position.setGravity(Gravity.CENTER); position.setMinHeight(dp(48));
         position.setOnClickListener(v->input("페이지 이동","1 ~ "+total,"",s->{
             try{
                 int n=Integer.parseInt(s);
-                if(n>0 && n<=total)showPage(n-1); else toast("페이지 번호를 확인해 주세요.");
+                if(n>0 && n<=total)preview.jump(n-1); else toast("페이지 번호를 확인해 주세요.");
             }catch(NumberFormatException e){ toast("숫자를 입력해 주세요."); }
         }));
         flex(nav,position);
-        nav.addView(button("  다음 ›  ",false,()->showPage(page+1))); body.addView(nav);
-        render(first,0);
-        if(!"pdf".equals(ext))toast("인쇄 미리보기입니다. 도구에서 PDF 사본을 저장할 수 있습니다.");
+        body.addView(nav);
     }
-    void render(Bitmap b,int n){
-        preview.display(b); page=n;
-        position.setText((page+1)+"  /  "+total);
+    private void openSheet(int index){
+        OfficeEngine.Book active=book;
+        work("시트를 여는 중입니다",()->{
+            Point size=active.select(index);
+            Bitmap first=active.tile(0,0);
+            return ()->showSheet(index,size,first);
+        });
     }
-    void showPage(int n){
-        if(n<0 || n>=total || n==page || busy)return;
-        work("페이지를 여는 중입니다",()->{
-            Bitmap b=PdfTools.render(pdf,n,2600);
-            return ()->render(b,n);
+    private void showSheet(int index,Point size,Bitmap first){
+        toolbar();
+        sheet=index;
+        sheetView=new SheetView(this,worker,book,index,size,first);
+        body.addView(sheetView,new LinearLayout.LayoutParams(-1,0,1));
+        HorizontalScrollView tabs=new HorizontalScrollView(this);
+        LinearLayout labels=row(); pad(labels,8);
+        tabs.addView(labels);
+        for(int i=0;i<book.names.length;i++){
+            int target=i;
+            Button tab=button(book.names[i],index==i,()->{ if(sheet!=target)openSheet(target); });
+            tab.setSelected(index==i);
+            tab.setPadding(dp(18),0,dp(18),0);
+            labels.addView(tab); labels.addView(new Space(this),dp(6),1);
+            if(index==i)tabs.post(()->tabs.scrollTo(tab.getLeft()-dp(8),0));
+        }
+        body.addView(tabs);
+    }
+    private void printBook(boolean save){
+        OfficeEngine.Book active=book;
+        work("인쇄용 PDF를 만드는 중입니다",()->{
+            File output=pdf==null?temp("pdf"):pdf;
+            if(pdf==null)active.print(output);
+            if(save)return ()->{ pdf=output; saveAs(output,"변환","pdf"); };
+            PageView.Layout layout=new PageView.Layout(output);
+            Bitmap first=PdfTools.render(output,0,1800);
+            return ()->viewer(layout,first);
         });
     }
     void tools(){
-        preview.placing=false;
         Map<String,Runnable> menu=new LinkedHashMap<>();
         if(ext.equals("xlsx") || ext.equals("pptx"))
             menu.put(ext.equals("xlsx")?"셀 수정  ·  XLSX":"문구 수정  ·  PPTX",this::editOffice);
+        if(sheetView!=null){
+            menu.put("PDF로 변환해 저장",()->printBook(true));
+            menu.put("인쇄 미리보기 및 PDF 도구",()->printBook(false));
+            showTools(menu);
+            return;
+        }
+        preview.stop();
+        preview.placing=false;
         if(!ext.equals("pdf"))menu.put("PDF로 변환해 저장",()->saveAs(pdf,"변환","pdf"));
         menu.put("메모 추가  ·  PDF",()->{ preview.placing=true; toast("메모를 넣을 위치를 눌러 주세요."); });
         menu.put("현재 페이지 90° 회전  ·  PDF",()->export("회전",out->PdfTools.rotate(pdf,out,page)));
@@ -390,6 +537,9 @@ public final class MainActivity extends Activity {
             }finally{ b.recycle(); }
             return ()->saveAs(result,"페이지"+(page+1),"png");
         }));
+        showTools(menu);
+    }
+    private void showTools(Map<String,Runnable> menu){
         String[] labels=menu.keySet().toArray(new String[0]);
         new AlertDialog.Builder(this).setTitle("문서 도구").setItems(labels,(d,i)->menu.get(labels[i]).run())
             .setNegativeButton("닫기",null).show();
