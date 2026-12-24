@@ -1,0 +1,28 @@
+{
+  "version": "1.0.0",
+  "changeType": "initial",
+  "versionCode": 1,
+  "appName": "문서온",
+  "applicationId": "kr.munseoon",
+  "commit": "0937db1393cc1d1a5fcc035452e6f31e3d5e9d0d",
+  "tag": "v1.0.0",
+  "changes": "Offline PDF, Excel and PowerPoint reader, copy edits and PDF tools",
+  "releasedAt": "2026-12-24T13:46:16Z",
+  "status": "verified",
+  "originalApkName": "문서온 - 1.0.0.apk",
+  "filenameNote": "GitHub normalizes localized asset names. Korean name retained as label and local artifact.",
+  "apkName": "Munseoon-1.0.0.apk",
+  "sha256": "1fb4c03e95af513ca3b4eeee36168a853c5f480d6e4daff550c35c99f67b8e9b",
+  "releaseUrl": "https://github.com/seojunpark2-dotcom/munseoon/releases/tag/v1.0.0",
+  "apkUrl": "https://github.com/seojunpark2-dotcom/munseoon/releases/download/v1.0.0/Munseoon-1.0.0.apk",
+  "checks": [
+    "version and package",
+    "APK v2 and v3 signature",
+    "7 Android instrumentation tests",
+    "latest",
+    "public download SHA-256 and checksum file",
+    "tag",
+    "README link"
+  ],
+  "deviceVerification": "Android 16 emulator, physical phone unverified"
+}
